@@ -24,6 +24,9 @@ video{max-height:37vh;width:auto;max-width:100%;height:auto}
 #grade[data-rank="完美"]{background:#aa6000}
 #grade[data-rank="成功"]{background:#00796b}
 #grade[data-rank="漏掉"]{background:#ba4034}
+#view span{pointer-events:none}
+#choices{position:sticky;bottom:0;background:#fffaf2}
+#flash{font-size:19px}
 </style>
 <main><header><b><svg width="34" height="34" viewBox="0 0 36 36"><g transform="rotate(-18 17 17)" fill="#ef6955"><rect x="3" y="10" width="12" height="18" rx="6"/><circle cx="9" cy="5" r="4"/></g><g fill="#099e90" transform="rotate(15 26 20)"><rect x="20" y="16" width="12" height="18" rx="6"/><circle cx="26" cy="10" r="4"/></g></svg> 踮踮节拍</b><button id=sound>♫ 声音开</button></header>
 <section><div><small>当前关卡</small><span id=level></span></div><div><strong id=score>00</strong> / 20</div><div><small>每分钟</small><span id=bpm></span> 拍</div></section>
@@ -48,6 +51,7 @@ function clearGrade(){
  $('grade').textContent=''
 }
 function home(){
+ refreshUntil=0;restFrames=[];defaults()
  clearGrade()
  stop();mode='idle';$('modal').close();$('level').textContent='第 '+lv+' 关';beat=60000/(40+6*(lv-1));$('bpm').textContent=Math.round(60000/beat);$('score').textContent='00';$('flash').textContent='';$('hint').textContent='单色抬一脚　·　金色连线同时抬双脚';$('caption').textContent='动作示范';$('action').textContent='脚尖着地，抬起脚跟';$('start').textContent='▶ 开始游戏';$('practice').textContent='触屏练习';$('levels').hidden=false;draw([[3,13],[1,37],[2,59],[1,80]])
 }
@@ -64,7 +68,41 @@ function enable(){try{audio??=new AudioContext();audio.resume()}catch{}}
 $('sound').onclick=()=>{on=!on;$('sound').textContent=on?'♫ 声音开':'♫ 声音关';if(!on)window.Voice?.stop()}
 
 // Center each zone independently to suppress exposure changes.
-const zones=[3,53].map(x=>Array.from({length:44*64},(_,i)=>100*(8+Math.floor(i/44))+x+i%44))
+let zones,boxes,marking=-1,restFrames=[],refreshUntil=0
+function setBoxes(rects){
+ boxes=rects
+ zones=boxes.map(([x,y,w,h],z)=>{
+  const el=document.querySelectorAll('#view span')[z]
+  Object.assign(el.style,{left:x+'%',top:y*1.25+'%',width:w+'%',height:h*1.25+'%'})
+  return Array.from({length:w*h},(_,i)=>100*(y+Math.floor(i/w))+x+i%w)
+ })
+}
+function defaults(){setBoxes([[4,12,42,56],[54,12,42,56]])}
+defaults()
+function locate(){
+ mode='mark';marking=0
+ document.querySelectorAll('#view span').forEach(el=>el.hidden=true)
+ pop('点一下自己的左脚跟','在画面上点脚跟与地面的交界处。',[['取消',()=>{defaults();guide()}]])
+}
+$('view').onclick=e=>{
+ if(mode!=='mark')return
+ const r=video.getBoundingClientRect()
+ const x=Math.max(2,Math.min(74,Math.round(100*(e.clientX-r.left)/r.width)-12))
+ const y=Math.max(2,Math.min(54,Math.round(80*(e.clientY-r.top)/r.height)-12))
+ if(marking&&Math.abs(x-boxes[0][0])<20&&Math.abs(y-boxes[0][1])<20){
+  $('msg').textContent='两个框太近，请分开双脚，重新点右脚跟。';return
+ }
+ boxes[marking]=[x,y,24,24];setBoxes(boxes)
+ const el=document.querySelectorAll('#view span')[marking]
+ el.hidden=false;el.textContent=names[marking+1]
+ if(!marking++){$('head').textContent='再点自己的右脚跟';return}
+ guide()
+}
+function rest(frames){
+ base=average(frames)
+ noise=base.map((a,z)=>a.map((v,i)=>2.5*frames.reduce((sum,f)=>sum+Math.abs(f[z][i]-v),0)/frames.length))
+}
+
 let templates,streak,progress,stage,samples,until,poses
 function frame(){
  ctx.drawImage(video,0,0,100,80)
@@ -79,8 +117,8 @@ function frame(){
 let quick=false,noise=[],mapping=[0,1]
 function guide(){
  mode='setup'
- document.querySelectorAll('#view span').forEach((el,i)=>el.textContent='AB'[i])
- pop('对准双脚','固定手机，后摄斜对脚跟，每框一只脚。快速开始只需平放双脚 2 秒。若附近有其他移动物体，可选择精细校准。',[['快速开始',()=>{quick=true;capture(0)}],['精细校准',()=>{quick=false;capture(0)}],['返回',home]])
+ document.querySelectorAll('#view span').forEach((el,i)=>{el.hidden=false;el.textContent=names[i+1]})
+ pop('对准双脚','固定手机，后摄斜对脚跟。建议点选两个脚跟，框住脚跟和附近地面，再快速开始。',[['点选脚跟',locate],['快速开始',()=>{quick=true;capture(0)}],['精细校准',()=>{quick=false;capture(0)}],['返回',home]])
 }
 const prompts=['双脚平放','只抬左脚跟','左脚放下，只抬右脚跟']
 function capture(i){
@@ -106,8 +144,7 @@ function learn(now){
  samples.push(frame())
  if(now<until||samples.length<6)return
  if(!stage){
-  base=poses[0]=average(samples)
-  noise=base.map((a,z)=>a.map((v,i)=>2.5*samples.reduce((sum,f)=>sum+Math.abs(f[z][i]-v),0)/samples.length))
+  rest(samples);poses[0]=base
   return quick?trial():capture(1)
  }
  let best=-1
@@ -134,8 +171,8 @@ function resetState(){
 function trial(){
  mode='test';resetState()
  if(on)window.Voice?.say('双脚放下，试试左右脚')
- pop('试抬左右脚','等待双脚放平',[['▶ 开始游戏',()=>begin(true)],['左右互换',()=>{mapping.reverse();if(!quick)templates.reverse();resetState()}],[quick?'重新平放':'重新校准',quick?()=>capture(0):guide],...(quick?[['精细校准',()=>{quick=false;capture(0)}]]:[]),['返回',home]])
- $('choices').firstChild.disabled=true
+ pop('试抬左右脚','等待双脚放平',[['▶ 开始游戏',()=>begin(true)],['左右互换',()=>{mapping.reverse();if(!quick)templates.reverse();resetState()}],[quick?'重新平放':'重新校准',quick?()=>capture(0):guide],...(quick?[['精细校准',()=>{quick=false;capture(0)}]]:[]),['重选脚跟',locate],['返回',home]])
+
 }
 let failed
 function train([flat,left,right]){
@@ -157,15 +194,33 @@ function train([flat,left,right]){
  quick=false;mapping=order;resetState()
  return true
 }
+// Require a cluster of changing pixels. Compare local contrast to reject
+// smooth brightness shifts and tolerate one pixel of camera displacement.
+function localMotion(a,z){
+ const w=boxes[z][2],h=boxes[z][3],ref=base[z]
+ const cells=new Float32Array(Math.ceil(w/6)*Math.ceil(h/6))
+ const cols=Math.ceil(w/6)
+ for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+  const i=y*w+x
+  const diff=a[i]-ref[i]
+  const near=(a[i-2]-ref[i-2]+a[i+2]-ref[i+2]+a[i-2*w]-ref[i-2*w]+a[i+2*w]-ref[i+2*w])/4
+  const edge=Math.abs(diff-near)
+  const residual=Math.min(Math.abs(diff),Math.abs(a[i]-ref[i-1]),Math.abs(a[i]-ref[i+1]),Math.abs(a[i]-ref[i-w]),Math.abs(a[i]-ref[i+w]))
+  const value=Math.min(edge*1.6,residual)-5-noise[z][i]
+  if(value>0)cells[Math.floor(y/6)*cols+Math.floor(x/6)]+=Math.min(36,value)
+ }
+ cells.sort()
+ return cells.slice(-4).reduce((sum,v)=>sum+Math.max(0,v-12),0)
+}
 function sense(img=frame()){
  let mask=0
  const threshold=.67-.045*Number($('sensitivity').value)
- const movement=quick?img.map(strength):null
+ const movement=quick?img.map(localMotion):null
  mapping.forEach((z,k)=>{
   if(quick){
    // Discount changes shared by both zones, preserving simultaneous lifts.
    const value=movement[z]-.25*Math.min(movement[z],movement[1-z])
-   progress[k]=value/(value+420)
+   progress[k]=value/(value+135)
   }else{
   const {indices,delta}=templates[k]
   let total=0,weight=0
@@ -201,7 +256,9 @@ function fail(){home();pop('后置摄像头不可用','请到系统设置中允�
 function practice(){enable();pop('触屏练习','方块到爱心线时，点击对应半边。金色连线可同时点两边，或按空格键。左右方向键也能操作。',[['开始练习',()=>begin(false)],['返回',home]])}
 function begin(cam){
  clearGrade();perfect=0
- enable();camera=cam;$('modal').close();$('view').hidden=true;mode='play';index=hits=combo=0;pending=0;spoken=ticked=-1;chart=pattern.map((_,i)=>pattern[(i+lv-1)%20]);t0=performance.now()+Math.max(3000,beat*3);$('start').textContent='Ⅱ　暂停';$('practice').textContent='退出';$('levels').hidden=true;$('score').textContent='00';$('caption').textContent=cam?'后摄识别中':'触屏练习';$('action').textContent='准备';$('flash').textContent=''
+ enable();camera=cam;refreshUntil=0;restFrames=[]
+ if(cam){resetState();if(quick)refreshUntil=performance.now()+1800}
+ $('modal').close();$('view').hidden=true;mode='play';index=hits=combo=0;pending=0;spoken=ticked=-1;chart=pattern.map((_,i)=>pattern[(i+lv-1)%20]);t0=performance.now()+4000;$('start').textContent='Ⅱ　暂停';$('practice').textContent='退出';$('levels').hidden=true;$('score').textContent='00';$('caption').textContent=cam?'后摄识别中':'触屏练习';$('action').textContent='准备';$('flash').textContent=''
 }
 function pause(){if(mode!=='play')return;mode='pause';pauseAt=performance.now();window.Voice?.stop();pop('已暂停','已命中 '+hits+' / 20 拍',[['继续',()=>{t0+=performance.now()-pauseAt;pending=0;mode='play';$('modal').close()}],['重新开始',()=>begin(camera)],['退出',home]])}
 $('start').onclick=()=>mode==='result'?home():mode==='play'?pause():pop('开始游戏','选择操作方式。摄像头模式会先学习你的左右脚动作。',[['后摄识别',setup],['触屏练习',()=>begin(false)],['返回',home]])
@@ -248,10 +305,19 @@ function loop(now){
  $('ankle').setAttribute('transform','rotate('+12*(1-Math.cos(now/290))+' 110 70)')
  if(mode==='learn'&&now-lastFrame>45&&video.readyState>=2){lastFrame=now;learn(now);return}
  if((mode==='test'||mode==='play'&&camera)&&now-lastFrame>48&&video.readyState>=2){
- lastFrame=now;let m=sense(),state=+raised[0]+2*raised[1]
+ lastFrame=now
+ const img=frame()
+ if(refreshUntil){
+  if(now>=refreshUntil-750)restFrames.push(img)
+  if(now>=refreshUntil){
+   if(restFrames.length>=4)rest(restFrames)
+   restFrames=[];refreshUntil=0
+  }
+ }
+ let m=refreshUntil?0:sense(img),state=+raised[0]+2*raised[1]
  if(mode==='test'){
-  $('msg').textContent=progress.map((v,k)=>names[k+1]+(raised[k]?' ↑ ':' ')+Math.round(v*100)+'%').join('　')+' · '+(state?'放平后开始':'可开始')
-  $('choices').firstChild.disabled=!!state
+  $('msg').textContent=progress.map((v,k)=>names[k+1]+(raised[k]?' ↑ ':' ')+Math.round(v*100)+'%').join('　')+' · '+(state?'检测到动作':'双脚平放')
+
  }else{
   if(m)input(m)
   $('action').textContent=state?names[state]+'抬起':'双脚平放'
@@ -264,7 +330,7 @@ function loop(now){
  if(mode!=='play')return
  d=index*beat-time;let j=Math.round(time/beat)
  if(j>=0&&j<20&&time>=j*beat&&ticked!==j){tone(440);ticked=j}
- if(time< -1000)$('flash').textContent=Math.ceil(-time/1000);else if(index===0)$('flash').textContent=''
+ if(index===0)$('flash').textContent=time< -1000?(refreshUntil?'双脚平放 · ':'准备 · ')+Math.ceil((-time-1000)/1000):time<0?'开始！':''
  if(index!==spoken&&d<Math.min(900,beat*.8)&&d>0){
  spoken=index
  if(on&&camera)window.Voice?.say(names[chart[index]])
