@@ -26,8 +26,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="heelbeat-v1.1-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" HeelBeat.apk HeelBeat.apk.sha256 --target "$GITHUB_SHA" --latest=false --title "踮踮节拍 Android 1.1 ($GITHUB_RUN_NUMBER)" --notes "Android 8.0+，请下载 HeelBeat.apk。此体验版使用独立测试签名，跨构建安装可能需要先卸载旧版，关卡记录会清除。"
+          tag="heelbeat-v1.2-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" HeelBeat.apk HeelBeat.apk.sha256 --target "$GITHUB_SHA" --latest=false --title "踮踮节拍 Android 1.2 ($GITHUB_RUN_NUMBER)" --notes "Android 8.0+，请下载 HeelBeat.apk。此体验版使用独立测试签名，跨构建安装可能需要先卸载旧版，关卡记录会清除。"
           gh release download "$tag" --pattern HeelBeat.apk --dir "$RUNNER_TEMP"
           cmp HeelBeat.apk "$RUNNER_TEMP/HeelBeat.apk"
           gh release view "$tag" --json assets --jq '.assets[].url'

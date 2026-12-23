@@ -76,56 +76,98 @@ function frame(){
   return values.map(x=>x-mean/values.length)
  })
 }
+let quick=false,noise=[],mapping=[0,1]
 function guide(){
  mode='setup'
  document.querySelectorAll('#view span').forEach((el,i)=>el.textContent='AB'[i])
- pop('左右脚校准','坐稳，固定手机，后摄斜对脚跟。每框放一只脚，左右顺序不限。按提示保持姿势，等自动采样结束。',[['开始校准',()=>capture(0)],['返回',home]])
+ pop('对准双脚','固定手机，后摄斜对脚跟，每框一只脚。快速开始只需平放双脚 2 秒。若附近有其他移动物体，可选择精细校准。',[['快速开始',()=>{quick=true;capture(0)}],['精细校准',()=>{quick=false;capture(0)}],['返回',home]])
 }
 const prompts=['双脚平放','只抬左脚跟','左脚放下，只抬右脚跟']
 function capture(i){
- if(!i)poses=[]
- mode='learn';stage=i;samples=[];until=performance.now()+3000
+ if(!i){poses=[];mapping=[0,1]}
+ mode='learn';stage=i;samples=[];until=performance.now()+(i?3600:2000)
  pop(prompts[i],'请保持姿势',[['取消',home]])
  if(on)window.Voice?.say(prompts[i])
 }
+function average(frames){
+ return frames[0].map((a,z)=>a.map((_,i)=>frames.reduce((sum,f)=>sum+f[z][i],0)/frames.length))
+}
+function strength(a,z){
+ let sum=0
+ for(let i=0;i<a.length;i++){
+  const d=Math.abs(a[i]-base[z][i])-(noise[z]?.[i]||0)
+  if(d>5)sum+=Math.min(40,d-5)
+ }
+ return sum
+}
 function learn(now){
- $('msg').textContent='保持姿势 · '+Math.max(1,Math.ceil((until-now)/1000))+' 秒'
- if(now<until-550)return
+ $('msg').textContent=(stage?'抬起后稍作停留':'请保持平放')+' · '+Math.max(1,Math.ceil((until-now)/1000))+' 秒'
+ if(now<until-(stage?2800:850))return
  samples.push(frame())
  if(now<until||samples.length<6)return
- poses.push(samples[0].map((a,z)=>a.map((_,i)=>samples.reduce((sum,f)=>sum+f[z][i],0)/samples.length)))
- if(stage<2)return capture(stage+1)
- if(!train(poses)){
-  mode='setup'
-  return pop('动作区分不明显','请让每只脚占满各自的框，保持手机固定。按提示只抬一侧脚跟。',[['重新校准',guide],['返回',home]])
+ if(!stage){
+  base=poses[0]=average(samples)
+  noise=base.map((a,z)=>a.map((v,i)=>2.5*samples.reduce((sum,f)=>sum+Math.abs(f[z][i]-v),0)/samples.length))
+  return quick?trial():capture(1)
  }
- mode='test'
+ let best=-1
+ for(let i=0;i<=samples.length-5;i+=2){
+  const f=average(samples.slice(i,i+5))
+  const energies=f.map(strength)
+  const score=Math.max(...energies)-.65*Math.min(...energies)
+  if(score>best){best=score;poses[stage]=f}
+ }
+ const [a,b]=poses[stage].map(strength)
+ if(Math.max(a,b)<90)return retry(stage,'变化太小，请让脚跟更靠近镜头，抬起后停留一秒。')
+ if(stage===1&&!poses[2])return capture(2)
+ if(!train(poses))return retry(failed,'两次动作的区域重叠。让另一只脚保持平放，每框只放一只脚。')
+ trial()
+}
+function retry(i,reason){
+ mode='setup'
+ pop(names[i]+'需要重试',reason,[['重试'+names[i],()=>capture(i)],['改用快速模式',()=>{quick=true;capture(0)}],['重新对准',guide],['返回',home]])
+}
+function resetState(){
+ raised=[false,false];streak=[0,0];progress=[0,0]
+ mapping.forEach((z,k)=>document.querySelectorAll('#view span')[z].textContent=names[k+1])
+}
+function trial(){
+ mode='test';resetState()
  if(on)window.Voice?.say('双脚放下，试试左右脚')
- pop('试抬左右脚','等待双脚放平',[['▶ 开始游戏',()=>begin(true)],['重新校准',guide],['返回',home]])
+ pop('试抬左右脚','等待双脚放平',[['▶ 开始游戏',()=>begin(true)],['左右互换',()=>{mapping.reverse();if(!quick)templates.reverse();resetState()}],[quick?'重新平放':'重新校准',quick?()=>capture(0):guide],...(quick?[['精细校准',()=>{quick=false;capture(0)}]]:[]),['返回',home]])
  $('choices').firstChild.disabled=true
 }
+let failed
 function train([flat,left,right]){
  base=flat
  const changes=[left,right].map(pose=>pose.map((a,z)=>a.map((v,i)=>v-flat[z][i])))
- const energy=changes.map(pair=>pair.map(a=>a.reduce((sum,d)=>sum+Math.min(6400,Math.max(0,d*d-100)),0)))
+ const energy=[left,right].map(pair=>pair.map(strength))
  const order=energy.map(([a,b])=>Number(b>a))
- if(order[0]===order[1]||order.some((z,k)=>energy[k][z]<18000||energy[k][z]<1.4*energy[k][1-z]))return false
+ failed=2
+ if(order[0]===order[1])return false
  templates=order.map((z,k)=>{
   const indices=[]
   changes[k][z].forEach((d,i)=>{
-   if(Math.abs(d)>12+1.5*Math.abs(changes[1-k][z][i]))indices.push(i)
+   if(Math.abs(d)>6+(noise[z]?.[i]||0)+1.15*Math.abs(changes[1-k][z][i]))indices.push(i)
   })
   return {z,indices,delta:changes[k][z]}
  })
- if(templates.some(t=>t.indices.length<28))return false
- order.forEach((z,k)=>document.querySelectorAll('#view span')[z].textContent=names[k+1])
- raised=[false,false];streak=[0,0];progress=[0,0]
+ const weak=templates.findIndex(t=>t.indices.length<14)
+ if(weak>=0){failed=weak+1;return false}
+ quick=false;mapping=order;resetState()
  return true
 }
 function sense(img=frame()){
  let mask=0
  const threshold=.67-.045*Number($('sensitivity').value)
- templates.forEach(({z,indices,delta},k)=>{
+ const movement=quick?img.map(strength):null
+ mapping.forEach((z,k)=>{
+  if(quick){
+   // Discount changes shared by both zones, preserving simultaneous lifts.
+   const value=movement[z]-.25*Math.min(movement[z],movement[1-z])
+   progress[k]=value/(value+420)
+  }else{
+  const {indices,delta}=templates[k]
   let total=0,weight=0
   for(const i of indices){
    const d=delta[i],v=img[z][i]-base[z][i],w=Math.min(60,Math.abs(d))
@@ -133,6 +175,7 @@ function sense(img=frame()){
    weight+=w
   }
   progress[k]=total/weight
+  }
   const next=progress[k]>(raised[k]?threshold*.55:threshold)
   if(next===raised[k])streak[k]=0
   else if(++streak[k]>=2){
