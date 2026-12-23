@@ -5,3 +5,9 @@ Android 8.0+，请使用新版 Android System WebView。固定手机，将后摄
 Linux 下安装 JDK 17、Android SDK Platform 34、Build Tools 34.0.0、zip、unzip 和 OpenSSL，设置 ANDROID_HOME，执行 bash build.sh 生成 HeelBeat.apk。
 
 默认每次构建使用临时测试签名。如需保持更新签名，在本地设置 HEELBEAT_KEYSTORE 和 PASS 环境变量。请勿提交密钥或密码。
+
+## 1.1
+
+开始游戏后选择后摄识别。先双脚平放，再只抬左脚跟，最后只抬右脚跟。每步保持 3 秒，校准会自动对应画面左右区域。试抬时若容易误触，请降低灵敏度，抬脚无反应则提高。放下双脚后开始。
+
+判定线中央显示完美、成功或漏掉。完美要求误差不超过 150 毫秒且不超过一拍的 18%，成功允许误差不超过 360 毫秒且不超过一拍的 39%。两种命中均计分。
