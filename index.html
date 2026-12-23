@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小账本 · 日常支出</title>
+<link rel="stylesheet" href="style.css">
+<header>
+  <h1><span>¥</span>小账本</h1>
+  <small>▣　仅保存在本机浏览器</small>
+</header>
+<main>
+  <section class="summary">
+    <div>累计支出（元）</div>
+    <strong id="total">¥0.00</strong>
+    <div id="stats"></div>
+    <svg viewBox="0 0 260 160" aria-hidden="true">
+      <ellipse cx="132" cy="140" rx="106" ry="9" fill="#efbe43"/>
+      <g stroke="#282620" stroke-width="4" stroke-linejoin="round">
+        <g transform="rotate(-9 135 90)">
+          <rect x="63" y="42" width="143" height="86" rx="14" fill="#34312d"/>
+          <path d="M82 62L103 11L192 48L180 80Z" fill="#fffdf1"/>
+          <path d="M86 67L153 16L195 72Z" fill="#9cd9ae"/>
+          <rect x="63" y="57" width="149" height="78" rx="13" fill="#ff895e"/>
+          <path d="M67 70H201" stroke-dasharray="5 6" stroke-width="2"/>
+          <rect x="168" y="82" width="52" height="31" rx="10" fill="#fff6db"/>
+          <circle cx="184" cy="97" r="4"/>
+          <path d="M100 91v5m28-5v5m-20 6q6 9 12 0" fill="none" stroke-linecap="round"/>
+        </g>
+        <circle cx="60" cy="119" r="24" fill="#ffcf41"/>
+        <path d="M51 107l9 11 9-11m-9 11v14m-9-13h18m-18 6h18" stroke-width="3" fill="none"/>
+        <path d="M36 29q1 15 14 16-13 1-14 16-1-15-14-16 13-1 14-16ZM227 19l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="white" stroke-width="3"/>
+      </g>
+    </svg>
+  </section>
+  <p id="error" role="alert" hidden></p>
+  <form>
+    <h2>记一笔</h2>
+    <label>金额（元）<input id="amount" placeholder="0.00" inputmode="decimal" required pattern="[0-9]{1,9}([.][0-9]{1,2})?" title="请输入最多九位整数、两位小数的金额"></label>
+    <div class="pair">
+      <label>分类<select id="category">
+        <option>餐饮</option><option>交通</option><option>购物</option><option>居家</option>
+        <option>娱乐</option><option>医疗</option><option>学习</option><option>其他</option>
+      </select></label>
+      <label>日期<input type="date" required id="date"></label>
+    </div>
+    <label>备注<input id="note" placeholder="花在哪里了？（选填）" maxlength="80"></label>
+    <button>＋ 添加支出</button>
+  </form>
+  <section class="history">
+    <h2>支出明细</h2>
+    <div id="empty">
+      <svg width="84" height="82" viewBox="0 0 84 82" aria-hidden="true">
+        <g stroke="#49443a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+          <rect x="20" y="13" width="45" height="58" rx="6" fill="#ffda68" transform="rotate(12 43 42)"/>
+          <g transform="rotate(-8 39 40)">
+            <rect x="13" y="9" width="45" height="58" rx="6" fill="#fffdf6"/>
+            <path d="M10 22h7m-7 15h7m-7 15h7m10-29h18m-18 9h13m-13 9h18"/>
+          </g>
+          <path d="M66 10l4-6m1 12 7-2"/>
+        </g>
+      </svg>
+      <b>还没有支出记录</b>
+      <small>添加第一笔支出，开始记账吧</small>
+    </div>
+    <ul></ul>
+  </section>
+</main>
+<script src="app.js"></script>
+</html>

@@ -1,0 +1,46 @@
+* { box-sizing:border-box }
+body { margin:0 auto; padding:0 22px 32px; max-width:1040px; background:#f8f7f2; color:#282620; font:16px/1.5 system-ui,sans-serif }
+header,h1,li,.pair { display:flex; align-items:center; gap:12px }
+header { justify-content:space-between; padding:30px 0 }
+h1,h2 { margin:0; font-size:20px }
+h1 { font-size:24px }
+h1 span { background:#ffda64; border:2px solid; border-radius:10px; width:36px; text-align:center; line-height:32px; box-shadow:2px 2px }
+small { color:#746f65; font-size:13px }
+main { display:grid; grid-template-columns: 2fr 3fr; gap:22px }
+section,form { min-width:0; background:white; padding:26px; border:1px solid #e8e5dc; border-radius:22px; box-shadow:0 4px 12px #45330c05 }
+.summary { grid-column:1/-1; background:#ffdb70; border:none; position:relative; padding:30px 32% 30px 34px; font-weight:500 }
+.summary svg { position:absolute; right:4%; top:6%; width:27%; height:88% }
+strong { display:block; font-size:46px; letter-spacing:-1px; margin:4px 0 10px; overflow-wrap:anywhere }
+#stats { font-size:14px }
+#error { grid-column:1/-1; color:#a32b18; margin:0 }
+label { display:block; font-size:14px; margin-top:18px; min-width:0; flex:1 }
+.pair label:last-child { flex:1.35 }
+input,select,button { font:inherit; font-size:16px; color:inherit; border-radius:11px; width:100%; min-width:0; height:46px; background:#fff; border:1px solid #dfded8; padding:0 10px; margin-top:7px }
+#amount { font-size:23px; font-weight:600; height:54px }
+input:focus,select:focus { outline:2px solid #efb829 }
+button { cursor:pointer; border:none; background:#292823; color:white; margin-top:24px; font-weight:600; height:50px }
+button:hover { background:#48463e }
+.history { display:flex; flex-direction:column }
+#empty:not([hidden]) { flex:1; display:grid; place-content:center; justify-items:center; gap:6px; padding:42px 0 }
+#empty svg { margin-bottom:10px }
+ul { margin:0; padding:0 }
+li { padding:16px 0; border-bottom:1px solid #eeeae0; font-size:15px }
+li div { flex:1; overflow-wrap:anywhere }
+li small { display:block }
+li button { background:#faf6f2; color:#a53d25; width:52px; height:42px; font-size:14px; margin:0; padding:0 }
+li button:hover { background:#ffe2d8 }
+@media(max-width:840px) {
+  main { grid-template-columns:100%; gap:16px }
+  body { max-width:600px; padding:0 14px 24px }
+  header { padding:19px 0 }
+  h1 { font-size:20px; gap:8px }
+  header small { font-size:12px }
+  section,form { padding:18px }
+  .summary { padding:20px 32% 20px 20px; font-size:14px }
+  strong { font-size:32px }
+  .summary svg { width:32%; right:2% }
+  label { margin-top:12px }
+  li { gap:6px; flex-wrap:wrap }
+  li div { min-width:90px }
+}
+@media(max-width:360px) { .pair { display:block } }
